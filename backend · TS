@@ -414,6 +414,27 @@ async function requireSession(req: Request): Promise<
   return { ok: true, token, session };
 }
 
+async function requireOwnerSession(req: Request): Promise<
+  | {
+      ok: true;
+      token: string;
+      session: { adminId: string; role: string; label: string; createdAt: number };
+    }
+  | { ok: false; response: Response }
+> {
+  const auth = await requireSession(req);
+  if (!auth.ok) return auth;
+
+  if (String(auth.session.role || "").trim().toLowerCase() !== "owner") {
+    return {
+      ok: false,
+      response: json({ ok: false, error: "admin_role_required" }, 403),
+    };
+  }
+
+  return auth;
+}
+
 // --- ROUTES ---
 async function handleLogin(req: Request): Promise<Response> {
   if (req.method !== "POST") {
@@ -566,7 +587,7 @@ async function handleReseauRequests(req: Request): Promise<Response> {
     return json({ ok: false, error: "GET_only" }, 405);
   }
 
-  const auth = await requireSession(req);
+  const auth = await requireOwnerSession(req);
   if (!auth.ok) return auth.response;
 
   const url = new URL(req.url);
@@ -612,7 +633,7 @@ async function handleReseauValidate(req: Request): Promise<Response> {
     return json({ ok: false, error: "POST_only" }, 405);
   }
 
-  const auth = await requireSession(req);
+  const auth = await requireOwnerSession(req);
   if (!auth.ok) return auth.response;
 
   try {
@@ -688,7 +709,7 @@ async function handleReseauReject(req: Request): Promise<Response> {
     return json({ ok: false, error: "POST_only" }, 405);
   }
 
-  const auth = await requireSession(req);
+  const auth = await requireOwnerSession(req);
   if (!auth.ok) return auth.response;
 
   try {
@@ -750,7 +771,7 @@ async function handleActivate(req: Request): Promise<Response> {
     return json({ ok: false, error: "POST_only" }, 405);
   }
 
-  const auth = await requireSession(req);
+  const auth = await requireOwnerSession(req);
   if (!auth.ok) return auth.response;
 
   try {
