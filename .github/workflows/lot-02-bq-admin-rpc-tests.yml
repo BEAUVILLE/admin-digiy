@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'backend · TS'
+      - 'admin-rpc-policy.mjs'
       - 'tests/admin-rpc-allowlist.test.cjs'
       - 'audits/core-sql/candidates/20261223_lot02bq_admin_rpc_public_grants_HOLD.sql'
       - '.github/workflows/lot-02-bq-admin-rpc-tests.yml'
