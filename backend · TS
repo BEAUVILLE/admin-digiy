@@ -5,6 +5,7 @@
 // ============================================
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { normalizeAdminRpcName, prepareAdminRpc } from "./admin-rpc-policy.mjs";
 
 // --- CONFIG ---
 const PORT = Number(Deno.env.get("PORT") || "8000");
@@ -526,18 +527,6 @@ async function handleCheck(req: Request): Promise<Response> {
   });
 }
 
-// Only RPCs called by audited ADMIN screens are reachable through this proxy.
-// Never forward a browser-supplied function name to the service-role client.
-const ADMIN_RPC_ALLOWLIST: Record<string, { injectAdminToken: boolean }> = {
-  // PAY ABOS dashboard: the database-issued admin token is required as p_token.
-  digiy_admin_pay_abos_dashboard: { injectAdminToken: true },
-  // PAY public proofs: backend session is the gate; these RPC signatures have no p_token.
-  digiy_pay_admin_list_public_proofs: { injectAdminToken: false },
-  digiy_pay_public_proof_validate: { injectAdminToken: false },
-  // PUBLICATION HUB: backend session + service_role policy; no p_token argument exists.
-  digiy_hub_publish_partner: { injectAdminToken: false },
-};
-
 async function handleRPC(req: Request, pathname: string): Promise<Response> {
   if (req.method !== "POST") {
     return json({ ok: false, error: "POST_only" }, 405);
@@ -546,37 +535,19 @@ async function handleRPC(req: Request, pathname: string): Promise<Response> {
   const auth = await requireSession(req);
   if (!auth.ok) return auth.response;
 
-  const rpcName = pathname.replace("/api/rpc/", "").replace(/^\\//, "").trim();
+  const rpcName = normalizeAdminRpcName(pathname);
   if (!rpcName) {
-    return json({ ok: false, error: "missing_rpc_name" }, 400);
-  }
-
-  const policy = ADMIN_RPC_ALLOWLIST[rpcName];
-  if (!policy) {
-    return json({ ok: false, error: "rpc_not_allowed" }, 403);
+    return json({ ok: false, error: "missing_or_invalid_rpc_name" }, 400);
   }
 
   try {
     const body: unknown = await req.json();
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return json({ ok: false, error: "invalid_rpc_arguments" }, 400);
+    const prepared = prepareAdminRpc(rpcName, body, auth.session);
+    if (!prepared.ok) {
+      return json({ ok: false, error: prepared.error }, prepared.status);
     }
 
-    const args = { ...(body as Record<string, unknown>) };
-    const tokenDirective = args.inject_token;
-    delete args.inject_token; // Frontend control flag; never forward it to PostgREST.
-    if (tokenDirective !== undefined && tokenDirective !== policy.injectAdminToken) {
-      return json({ ok: false, error: "rpc_token_policy_mismatch" }, 400);
-    }
-
-    if (policy.injectAdminToken) {
-      // Server-side value always wins; a browser cannot choose the admin token.
-      args.p_token = auth.session.adminId;
-    } else if (Object.prototype.hasOwnProperty.call(args, "p_token")) {
-      return json({ ok: false, error: "unexpected_rpc_argument" }, 400);
-    }
-
-    const rpcRes = await callSupabaseRPC(rpcName, args, true);
+    const rpcRes = await callSupabaseRPC(rpcName, prepared.args, true);
 
     if (rpcRes.error) {
       return json({ ok: false, error: rpcRes.error, data: rpcRes.data ?? null }, 500);
