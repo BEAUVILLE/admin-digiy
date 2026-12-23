@@ -526,6 +526,16 @@ async function handleCheck(req: Request): Promise<Response> {
   });
 }
 
+// Only RPCs called by audited ADMIN screens are reachable through this proxy.
+// Never forward a browser-supplied function name to the service-role client.
+const ADMIN_RPC_ALLOWLIST: Record<string, { injectAdminToken: boolean }> = {
+  // PAY ABOS requires the database-issued admin token as p_token.
+  digiy_admin_pay_abos_dashboard: { injectAdminToken: true },
+  // PUBLICATION HUB validates service_role inside the SECURITY DEFINER function.
+  // Its declared signature has no p_token argument; do not append one.
+  digiy_hub_publish_partner: { injectAdminToken: false },
+};
+
 async function handleRPC(req: Request, pathname: string): Promise<Response> {
   if (req.method !== "POST") {
     return json({ ok: false, error: "POST_only" }, 405);
@@ -534,14 +544,29 @@ async function handleRPC(req: Request, pathname: string): Promise<Response> {
   const auth = await requireSession(req);
   if (!auth.ok) return auth.response;
 
-  const rpcName = pathname.replace("/api/rpc/", "").replace(/^\//, "").trim();
+  const rpcName = pathname.replace("/api/rpc/", "").replace(/^\\//, "").trim();
   if (!rpcName) {
     return json({ ok: false, error: "missing_rpc_name" }, 400);
   }
 
+  const policy = ADMIN_RPC_ALLOWLIST[rpcName];
+  if (!policy) {
+    return json({ ok: false, error: "rpc_not_allowed" }, 403);
+  }
+
   try {
-    const args = await req.json().catch(() => ({} as Record<string, unknown>));
-    args.p_token = auth.session.adminId;
+    const body: unknown = await req.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ ok: false, error: "invalid_rpc_arguments" }, 400);
+    }
+
+    const args = { ...(body as Record<string, unknown>) };
+    if (policy.injectAdminToken) {
+      // Server-side value always wins; a browser cannot choose the admin token.
+      args.p_token = auth.session.adminId;
+    } else if (Object.prototype.hasOwnProperty.call(args, "p_token")) {
+      return json({ ok: false, error: "unexpected_rpc_argument" }, 400);
+    }
 
     const rpcRes = await callSupabaseRPC(rpcName, args, true);
 
