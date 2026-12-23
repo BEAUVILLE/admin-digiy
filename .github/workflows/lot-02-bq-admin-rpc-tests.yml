@@ -1,0 +1,33 @@
+name: LOT 02-BQ — ADMIN RPC isolated tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend · TS'
+      - 'admin-rpc-policy.mjs'
+      - 'tests/admin-rpc-allowlist.test.cjs'
+      - 'audits/core-sql/candidates/20261223_lot02bq_admin_rpc_public_grants_HOLD.sql'
+      - '.github/workflows/lot-02-bq-admin-rpc-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-static-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run LOT 02-BQ static contract tests
+        run: node --test tests/admin-rpc-allowlist.test.cjs
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check isolated Deno backend
+        run: deno check 'backend · TS'
