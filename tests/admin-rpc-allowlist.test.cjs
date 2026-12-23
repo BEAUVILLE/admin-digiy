@@ -38,3 +38,9 @@ test('held SQL candidate revokes only the audited exposed ADMIN functions', () =
   assert.match(sqlCandidate, /DO NOT APPLY until the isolated ADMIN backend is deployed/);
   assert.match(sqlCandidate, /GRANT EXECUTE ON FUNCTION public\.admin_login\(text, text, text\)\s+TO service_role/);
 });
+
+test('frontend token directive is consumed and never forwarded to PostgREST', () => {
+  assert.match(source, /const tokenDirective = args\.inject_token/);
+  assert.match(source, /delete args\.inject_token/);
+  assert.match(source, /error: "rpc_token_policy_mismatch"/);
+});
