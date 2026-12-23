@@ -84,12 +84,12 @@ test('held SQL resolves owner role from active operator registry before falling 
   assert.match(sqlCandidate, /o\.is_active = true/);
 });
 
-test('held SQL revokes public execution only for the four identified admin functions', () => {
+test('held SQL revokes public execution only for the five identified admin functions', () => {
   assert.match(sqlCandidate, /REVOKE EXECUTE ON FUNCTION public\.admin_login\(text, text, text\)/);
   assert.match(sqlCandidate, /REVOKE EXECUTE ON FUNCTION public\.digiy_admin_pay_abos_dashboard\(text\)/);
   assert.match(sqlCandidate, /REVOKE EXECUTE ON FUNCTION public\.digiy_admin_pay_abos_dashboard_v2\(jsonb, text\)/);
   assert.match(sqlCandidate, /REVOKE EXECUTE ON FUNCTION public\.digiy_cockpit_list_pending_payments\(\)/);
-  assert.match(sqlCandidate, /REVOKE EXECUTE ON FUNCTION public\\.digiy_admin_activate_reseau_digiy\\(text, text, text, integer, text, text, integer, text\\)/);
+  assert.ok(sqlCandidate.includes("REVOKE EXECUTE ON FUNCTION public.digiy_admin_activate_reseau_digiy(text, text, text, integer, text, text, integer, text)"));
   assert.equal((sqlCandidate.match(/REVOKE EXECUTE ON FUNCTION/g) || []).length, 5);
   assert.match(sqlCandidate, /DO NOT APPLY until the isolated ADMIN backend is deployed/);
   assert.match(sqlCandidate, /GRANT EXECUTE ON FUNCTION public\.admin_login\(text, text, text\)\s+TO service_role/);
