@@ -6,7 +6,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.resolve(__dirname, '..', 'backend · TS'), 'utf8');
 const sqlCandidate = fs.readFileSync(path.resolve(__dirname, '..', 'audits/core-sql/candidates/20261223_lot02bq_admin_rpc_public_grants_HOLD.sql'), 'utf8');
 
-test('ADMIN RPC proxy exposes only the two audited RPC contracts', () => {
+test('ADMIN RPC proxy exposes only the four audited RPC contracts', () => {
   assert.match(source, /const ADMIN_RPC_ALLOWLIST:[\s\S]*?digiy_admin_pay_abos_dashboard:\s*\{\s*injectAdminToken:\s*true\s*\}[\s\S]*?digiy_pay_admin_list_public_proofs:\s*\{\s*injectAdminToken:\s*false\s*\}[\s\S]*?digiy_pay_public_proof_validate:\s*\{\s*injectAdminToken:\s*false\s*\}[\s\S]*?digiy_hub_publish_partner:\s*\{\s*injectAdminToken:\s*false\s*\}/);
 });
 
