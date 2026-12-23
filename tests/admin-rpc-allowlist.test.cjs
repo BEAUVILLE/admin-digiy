@@ -14,6 +14,17 @@ test('backend delegates RPC routing and authorization to the shared tested polic
   assert.doesNotMatch(source, /ADMIN_RPC_ALLOWLIST\s*:/);
 });
 
+test('privileged direct ADMIN endpoints require the owner session before work', () => {
+  for (const name of ['handleReseauRequests', 'handleReseauValidate', 'handleReseauReject', 'handleActivate']) {
+    const start = source.indexOf('async function ' + name + '(');
+    assert.notEqual(start, -1, name + ' exists');
+    const next = source.indexOf('\nasync function ', start + 1);
+    const body = source.slice(start, next === -1 ? source.length : next);
+    assert.match(body, /requireOwnerSession\(req\)/, name + ' is owner-gated');
+  }
+  assert.match(source, /async function requireOwnerSession\(req: Request\)/);
+});
+
 test('RPC name normalization accepts only exact /api/rpc/<name> paths', async () => {
   const policy = await policyPromise;
   assert.equal(policy.normalizeAdminRpcName('/api/rpc/digiy_admin_pay_abos_dashboard'), 'digiy_admin_pay_abos_dashboard');
@@ -78,7 +89,8 @@ test('held SQL revokes public execution only for the four identified admin funct
   assert.match(sqlCandidate, /REVOKE EXECUTE ON FUNCTION public\.digiy_admin_pay_abos_dashboard\(text\)/);
   assert.match(sqlCandidate, /REVOKE EXECUTE ON FUNCTION public\.digiy_admin_pay_abos_dashboard_v2\(jsonb, text\)/);
   assert.match(sqlCandidate, /REVOKE EXECUTE ON FUNCTION public\.digiy_cockpit_list_pending_payments\(\)/);
-  assert.equal((sqlCandidate.match(/REVOKE EXECUTE ON FUNCTION/g) || []).length, 4);
+  assert.match(sqlCandidate, /REVOKE EXECUTE ON FUNCTION public\\.digiy_admin_activate_reseau_digiy\\(text, text, text, integer, text, text, integer, text\\)/);
+  assert.equal((sqlCandidate.match(/REVOKE EXECUTE ON FUNCTION/g) || []).length, 5);
   assert.match(sqlCandidate, /DO NOT APPLY until the isolated ADMIN backend is deployed/);
   assert.match(sqlCandidate, /GRANT EXECUTE ON FUNCTION public\.admin_login\(text, text, text\)\s+TO service_role/);
 });
