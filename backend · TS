@@ -563,6 +563,12 @@ async function handleRPC(req: Request, pathname: string): Promise<Response> {
     }
 
     const args = { ...(body as Record<string, unknown>) };
+    const tokenDirective = args.inject_token;
+    delete args.inject_token; // Frontend control flag; never forward it to PostgREST.
+    if (tokenDirective !== undefined && tokenDirective !== policy.injectAdminToken) {
+      return json({ ok: false, error: "rpc_token_policy_mismatch" }, 400);
+    }
+
     if (policy.injectAdminToken) {
       // Server-side value always wins; a browser cannot choose the admin token.
       args.p_token = auth.session.adminId;
