@@ -11,7 +11,7 @@ export function normalizeAdminRpcName(pathname) {
   const prefix = "/api/rpc/";
   if (typeof pathname !== "string" || !pathname.startsWith(prefix)) return "";
   const name = pathname.slice(prefix.length).trim();
-  if (!name || name.includes("/") || name.includes("\\\\") || name.includes("%")) return "";
+  if (!name || name.includes("/") || name.includes("\\") || name.includes("%")) return "";
   return name;
 }
 
