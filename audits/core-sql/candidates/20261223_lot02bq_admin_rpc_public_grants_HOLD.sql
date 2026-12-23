@@ -127,4 +127,9 @@ REVOKE EXECUTE ON FUNCTION public.digiy_cockpit_list_pending_payments()
 GRANT EXECUTE ON FUNCTION public.digiy_cockpit_list_pending_payments()
   TO service_role;
 
+REVOKE EXECUTE ON FUNCTION public.digiy_admin_activate_reseau_digiy(text, text, text, integer, text, text, integer, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.digiy_admin_activate_reseau_digiy(text, text, text, integer, text, text, integer, text)
+  TO service_role;
+
 COMMIT;
