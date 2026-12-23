@@ -21,6 +21,7 @@ test('RPC name normalization accepts only exact /api/rpc/<name> paths', async ()
   assert.equal(policy.normalizeAdminRpcName('/api/rpc/'), '');
   assert.equal(policy.normalizeAdminRpcName('/api/rpc/../../admin_login'), '');
   assert.equal(policy.normalizeAdminRpcName('/api/rpc/a%2Fadmin_login'), '');
+  assert.equal(policy.normalizeAdminRpcName('/api/rpc/foo\\\\bar'), '');
   assert.equal(policy.normalizeAdminRpcName('/other/digiy_admin_pay_abos_dashboard'), '');
 });
 
