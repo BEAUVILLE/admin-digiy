@@ -529,10 +529,12 @@ async function handleCheck(req: Request): Promise<Response> {
 // Only RPCs called by audited ADMIN screens are reachable through this proxy.
 // Never forward a browser-supplied function name to the service-role client.
 const ADMIN_RPC_ALLOWLIST: Record<string, { injectAdminToken: boolean }> = {
-  // PAY ABOS requires the database-issued admin token as p_token.
+  // PAY ABOS dashboard: the database-issued admin token is required as p_token.
   digiy_admin_pay_abos_dashboard: { injectAdminToken: true },
-  // PUBLICATION HUB validates service_role inside the SECURITY DEFINER function.
-  // Its declared signature has no p_token argument; do not append one.
+  // PAY public proofs: backend session is the gate; these RPC signatures have no p_token.
+  digiy_pay_admin_list_public_proofs: { injectAdminToken: false },
+  digiy_pay_public_proof_validate: { injectAdminToken: false },
+  // PUBLICATION HUB: backend session + service_role policy; no p_token argument exists.
   digiy_hub_publish_partner: { injectAdminToken: false },
 };
 
