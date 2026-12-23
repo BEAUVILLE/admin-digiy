@@ -16,6 +16,8 @@
 -- Resolve the effective ADMIN role from the operator registry before falling
 -- back to the PIN label. Production currently has one active owner operator
 -- whose user_id is also the active digiy_admins user; active PINs are labelled OPS.
+BEGIN;
+
 CREATE OR REPLACE FUNCTION public.admin_login(
   p_pin text,
   p_user_agent text,
@@ -104,8 +106,6 @@ begin
   );
 end;
 $function$;
-
-BEGIN;
 
 REVOKE EXECUTE ON FUNCTION public.admin_login(text, text, text)
   FROM PUBLIC, anon, authenticated;
