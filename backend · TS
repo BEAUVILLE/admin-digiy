@@ -5,6 +5,7 @@
 // ============================================
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { normalizeAdminRpcName, prepareAdminRpc } from "./admin-rpc-policy.mjs";
 
 // --- CONFIG ---
 const PORT = Number(Deno.env.get("PORT") || "8000");
@@ -413,6 +414,27 @@ async function requireSession(req: Request): Promise<
   return { ok: true, token, session };
 }
 
+async function requireOwnerSession(req: Request): Promise<
+  | {
+      ok: true;
+      token: string;
+      session: { adminId: string; role: string; label: string; createdAt: number };
+    }
+  | { ok: false; response: Response }
+> {
+  const auth = await requireSession(req);
+  if (!auth.ok) return auth;
+
+  if (String(auth.session.role || "").trim().toLowerCase() !== "owner") {
+    return {
+      ok: false,
+      response: json({ ok: false, error: "admin_role_required" }, 403),
+    };
+  }
+
+  return auth;
+}
+
 // --- ROUTES ---
 async function handleLogin(req: Request): Promise<Response> {
   if (req.method !== "POST") {
@@ -534,16 +556,19 @@ async function handleRPC(req: Request, pathname: string): Promise<Response> {
   const auth = await requireSession(req);
   if (!auth.ok) return auth.response;
 
-  const rpcName = pathname.replace("/api/rpc/", "").replace(/^\//, "").trim();
+  const rpcName = normalizeAdminRpcName(pathname);
   if (!rpcName) {
-    return json({ ok: false, error: "missing_rpc_name" }, 400);
+    return json({ ok: false, error: "missing_or_invalid_rpc_name" }, 400);
   }
 
   try {
-    const args = await req.json().catch(() => ({} as Record<string, unknown>));
-    args.p_token = auth.session.adminId;
+    const body: unknown = await req.json();
+    const prepared = prepareAdminRpc(rpcName, body, auth.session);
+    if (!prepared.ok) {
+      return json({ ok: false, error: prepared.error }, prepared.status);
+    }
 
-    const rpcRes = await callSupabaseRPC(rpcName, args, true);
+    const rpcRes = await callSupabaseRPC(rpcName, prepared.args, true);
 
     if (rpcRes.error) {
       return json({ ok: false, error: rpcRes.error, data: rpcRes.data ?? null }, 500);
@@ -562,7 +587,7 @@ async function handleReseauRequests(req: Request): Promise<Response> {
     return json({ ok: false, error: "GET_only" }, 405);
   }
 
-  const auth = await requireSession(req);
+  const auth = await requireOwnerSession(req);
   if (!auth.ok) return auth.response;
 
   const url = new URL(req.url);
@@ -608,7 +633,7 @@ async function handleReseauValidate(req: Request): Promise<Response> {
     return json({ ok: false, error: "POST_only" }, 405);
   }
 
-  const auth = await requireSession(req);
+  const auth = await requireOwnerSession(req);
   if (!auth.ok) return auth.response;
 
   try {
@@ -684,7 +709,7 @@ async function handleReseauReject(req: Request): Promise<Response> {
     return json({ ok: false, error: "POST_only" }, 405);
   }
 
-  const auth = await requireSession(req);
+  const auth = await requireOwnerSession(req);
   if (!auth.ok) return auth.response;
 
   try {
@@ -746,7 +771,7 @@ async function handleActivate(req: Request): Promise<Response> {
     return json({ ok: false, error: "POST_only" }, 405);
   }
 
-  const auth = await requireSession(req);
+  const auth = await requireOwnerSession(req);
   if (!auth.ok) return auth.response;
 
   try {
